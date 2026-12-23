@@ -58,12 +58,16 @@ small{font-size:15px;color:var(--grau)}
 .st button{width:46px;height:46px;border:0;background:none;font-size:26px;line-height:1;padding:0}
 .st input{width:56px;border:0;border-radius:0;text-align:center;font-weight:650;background:none;padding:0}
 label{display:block;font-weight:600;margin:0 0 6px}
+.haken{display:flex;align-items:center;gap:12px;min-height:48px;margin:0;cursor:pointer}
+.haken input{-webkit-appearance:none;appearance:none;flex:none;width:30px;height:30px;margin:0;border:2px solid #7d868f;border-radius:9px;background:#fff center/20px no-repeat}
+.haken input:checked{background-color:var(--gelb);border-color:var(--gelb);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.5 10.5l4.5 4.5 8.5-10' fill='none' stroke='%2314181d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.haken input:checked+span{text-decoration:line-through;color:var(--grau)}
 .feld{margin-bottom:20px}
 .text{width:100%;height:50px;border:0;border-radius:14px;padding:0 14px;background:var(--hell);-webkit-appearance:none;appearance:none}
 .box{border:1px solid var(--rot);border-radius:14px;padding:12px 14px;margin-top:20px;overflow-wrap:anywhere}
 .box b{color:var(--rot)}.box li{margin-top:4px}
 table{width:100%;border-collapse:collapse}
-th,td{text-align:right;padding:12px 0 12px 12px;border-bottom:1px solid var(--linie);font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:8px 0 8px 12px;border-bottom:1px solid var(--linie);font-variant-numeric:tabular-nums}
 th:first-child,td:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}
 td:nth-child(2){font-weight:700;color:var(--rot)}
 .verlauf>li{padding:14px 0;border-bottom:1px solid var(--linie);overflow-wrap:anywhere}
@@ -82,13 +86,13 @@ dialog::backdrop{background:#0008}
 </header>
 <div class="vorschau" id="vorschau" hidden>Vorschau: Offline-Betrieb und Mitteilungen gibt es erst in der echten App.</div>
 <main id="main"></main>
-<dialog id="frage"><p id="fragetext"></p><div class="knoepfe"><button class="k" data-a="nein">Abbrechen</button><button class="k rot" data-a="ja">Löschen</button></div></dialog>
+<dialog id="frage"><p id="fragetext"></p><div class="knoepfe"><button class="k" data-a="nein">Abbrechen</button><button class="k rot" id="jaknopf" data-a="ja">Löschen</button></div></dialog>
 <div id="meldung" role="status" hidden></div>
 <script>
 {
 const VORSCHAU = false;
 const SCHLUESSEL = 'bestandsueberwachung';
-const MAX_ARTEN = 20, PLATZHALTER = 6, STANDARD_GRENZE = 5, MAX_ZAHL = 99999;
+const MAX_ARTEN = 20, PLATZHALTER = 6, STANDARD_GRENZE = 5, MAX_ZAHL = 99999, TAG = 864e5, ERINNERN_NACH = 30;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -96,22 +100,28 @@ const nachName = (a, b) => a.name.localeCompare(b.name, 'de', {numeric: true, se
 
 /* ---------- Daten (nur auf diesem Gerät) ---------- */
 let daten = {teile: [], arten: [], verlauf: []};
-try { const s = localStorage.getItem(SCHLUESSEL); if (s) daten = JSON.parse(s); } catch (e) {}
+try {
+  const s = localStorage.getItem(SCHLUESSEL);
+  if (s) daten = JSON.parse(s);
+  if (!daten.seit) { daten.seit = Date.now(); localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }   // ab hier zählt die Erinnerung, solange es keine Sicherung gibt
+} catch (e) {}
 const teil = id => daten.teile.find(t => t.id === id);
 const art = id => daten.arten.find(a => a.id === id);
 const knapp = t => t.anzahl < t.grenze;
 
 // Führt eine Änderung aus und speichert sie. Klappt das Speichern nicht, bleibt alles beim Alten.
-function aendern(fn) {
+function aendern(fn, still = false) {
   const vorher = JSON.stringify(daten);
   const alt = new Map(daten.teile.map(t => [t.id, {anzahl: t.anzahl, knapp: knapp(t)}]));
   fn();
+  // Haken der Nachbestell-Liste entfernen, sobald aufgefüllt wurde
+  for (const t of daten.teile) if (t.geholt && (!knapp(t) || (!still && alt.has(t.id) && t.anzahl > alt.get(t.id).anzahl))) delete t.geholt;
   try { localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }
   catch (e) {
     if (!VORSCHAU) { daten = JSON.parse(vorher); melde('Das konnte nicht gespeichert werden. Es wurde nichts geändert.'); return false; }
   }
   const neuKnapp = daten.teile.filter(t => { const a = alt.get(t.id); return a && !a.knapp && t.anzahl < a.anzahl && knapp(t); });
-  if (neuKnapp.length) warne(neuKnapp);
+  if (neuKnapp.length && !still) warne(neuKnapp);
   return true;
 }
 
@@ -132,8 +142,46 @@ async function warne(teile) {
   } catch (e) { melde('Bestand niedrig\n' + text); }
 }
 
+/* ---------- Sicherung ---------- */
+const erinnern = () => daten.teile.length > 0 && Date.now() - (daten.gesichert || daten.seit || Date.now()) > ERINNERN_NACH * TAG;
+function sicherungsDatei() {
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  const inhalt = {app: SCHLUESSEL, format: 1, erstellt: d.getTime(), teile: daten.teile, arten: daten.arten, verlauf: daten.verlauf};
+  return new File([JSON.stringify(inhalt)], `bestand-sicherung-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.json`, {type: 'application/json'});
+}
+// Liest eine Sicherung und prüft jeden Eintrag. Stimmt etwas nicht, wird ein Fehler geworfen und nichts übernommen.
+function liesSicherung(text) {
+  const d = JSON.parse(text);
+  const pruefe = ok => { if (!ok) throw new Error('ungültig'); };
+  const kennung = x => { pruefe(typeof x === 'string' && /^[a-z0-9]{1,40}$/.test(x)); return x; };
+  const wort = x => { pruefe(typeof x === 'string' && x.length > 0 && x.length <= 200); return x; };
+  const zahl = (x, min) => { pruefe(Number.isInteger(x) && x >= min); return x; };
+  const zeit = x => { pruefe(Number.isFinite(x) && Math.abs(x) < 8.64e15); return x; };
+  const eindeutig = l => pruefe(new Set(l.map(x => x.id)).size === l.length);
+  pruefe(d && d.app === SCHLUESSEL && d.format === 1 && Array.isArray(d.teile) && Array.isArray(d.arten) && Array.isArray(d.verlauf) && d.arten.length <= MAX_ARTEN);
+  const neu = {
+    teile: d.teile.map(t => ({id: kennung(t.id), name: wort(t.name), anzahl: zahl(t.anzahl, 0), grenze: zahl(t.grenze, 0), ...(t.geholt === true ? {geholt: true} : {})})),
+    arten: d.arten.map(a => ({id: kennung(a.id), name: wort(a.name), teile: a.teile.map(p => ({id: kennung(p.id), menge: zahl(p.menge, 1)}))})),
+    verlauf: d.verlauf.map(b => ({id: kennung(b.id), zeit: zeit(b.zeit), art: wort(b.art), teile: b.teile.map(p => ({id: kennung(p.id), name: wort(p.name), menge: zahl(p.menge, 1)})), ...(b.zurueck ? {zurueck: zeit(b.zurueck)} : {})})),
+    gesichert: zeit(d.erstellt)
+  };
+  [neu.teile, neu.arten, neu.verlauf, ...neu.arten.map(a => a.teile)].forEach(eindeutig);
+  const da = new Set(neu.teile.map(t => t.id));
+  pruefe(neu.arten.every(a => a.teile.every(p => da.has(p.id))));
+  return neu;
+}
+async function ladeSicherung(datei) {
+  let neu;
+  try { neu = liesSicherung(await datei.text()); }
+  catch (e) { return melde('Das ist keine gültige Sicherung. Es wurde nichts geändert.'); }
+  frage(`Sicherung vom ${datum(neu.gesichert)} laden? Sie enthält ${neu.teile.length} Teile, ${neu.arten.length} Auftragsarten und ${neu.verlauf.length} Buchungen. Alles, was jetzt in der App steht, wird dadurch ersetzt.`, () => {
+    if (aendern(() => daten = {...neu, seit: daten.seit}, true)) { melde('Sicherung geladen.'); gehe({v: 'bestand'}); }
+  }, 'Ersetzen');
+}
+
 /* ---------- Ansichten ---------- */
-const MENUE = [['start', 'Startseite'], ['bestand', 'Bestand'], ['shortcuts', 'Shortcuts anlegen'], ['nachbestellen', 'Nachbestell-Liste'], ['verlauf', 'Verlauf']];
+const datum = z => new Intl.DateTimeFormat('de-DE', {dateStyle: 'medium', timeStyle: 'short'}).format(z);
+const MENUE = [['start', 'Startseite'], ['bestand', 'Bestand'], ['shortcuts', 'Shortcuts anlegen'], ['nachbestellen', 'Nachbestell-Liste'], ['verlauf', 'Verlauf'], ['sicherung', 'Sicherung']];
 const OBER = {buchen: 'start', teil: 'bestand', art: 'shortcuts'};
 let ui = {v: 'start'};   // v = Ansicht, dazu der Entwurf des offenen Formulars
 
@@ -165,7 +213,7 @@ const ANSICHT = {
   start() {
     const frei = Math.max(0, PLATZHALTER - daten.arten.length);
     const fragen = !VORSCHAU && kannMitteilen && Notification.permission === 'default';
-    return `<h1>Startseite</h1>${fragen ? '<p><button class="k breit" data-a="erlauben">Mitteilungen erlauben</button></p>' : ''}
+    return `<h1>Startseite</h1>${fragen ? '<p><button class="k breit" data-a="erlauben">Mitteilungen erlauben</button></p>' : ''}${erinnern() ? `<p><button class="k breit" data-a="gehe" data-id="sicherung">${daten.gesichert ? 'Letzte Sicherung ist über 30 Tage alt' : 'Noch keine Sicherung erstellt'}. Jetzt sichern</button></p>` : ''}
     <div class="kacheln">${daten.arten.map(a => `<button data-a="buchen" data-id="${a.id}">${esc(a.name)}</button>`).join('')}${'<button class="leer" data-a="artneu" aria-label="Leer, Auftragsart anlegen">+</button>'.repeat(frei)}</div>`;
   },
   buchen() {
@@ -203,11 +251,19 @@ const ANSICHT = {
   },
   nachbestellen() {
     const l = daten.teile.filter(knapp).sort(nachName);
-    return `<h1>Nachbestell-Liste</h1>${l.length ? `<table><thead><tr><th>Teil</th><th>Anzahl</th><th>Grenze</th></tr></thead><tbody>${l.map(t => `<tr><td>${esc(t.name)}</td><td>${t.anzahl}</td><td>${t.grenze}</td></tr>`).join('')}</tbody></table>` : '<p>Kein Teil ist unter seiner Grenze.</p>'}`;
+    return `<h1>Nachbestell-Liste</h1>${l.length ? `<table><thead><tr><th>Teil</th><th>Anzahl</th><th>Grenze</th></tr></thead><tbody>${l.map(t => `<tr><td><label class="haken"><input type="checkbox" data-a="haken" data-id="${t.id}"${t.geholt ? ' checked' : ''}><span>${esc(t.name)}</span></label></td><td>${t.anzahl}</td><td>${t.grenze}</td></tr>`).join('')}</tbody></table>` : '<p>Kein Teil ist unter seiner Grenze.</p>'}`;
   },
   verlauf() {
     const f = new Intl.DateTimeFormat('de-DE', {dateStyle: 'medium', timeStyle: 'short'});
     return `<h1>Verlauf</h1>${daten.verlauf.length ? `<ul class="verlauf">${[...daten.verlauf].reverse().map(b => `<li${b.zurueck ? ' class="zurueck"' : ''}><b>${esc(b.art)}</b><br><small>${f.format(b.zeit)}</small><ul>${b.teile.map(p => `<li>${p.menge} × ${esc(p.name)}</li>`).join('')}</ul>${b.zurueck ? '<small>Rückgängig gemacht</small>' : `<button class="k klein" data-a="rueck" data-id="${b.id}">Rückgängig</button>`}</li>`).join('')}</ul>` : '<p>Noch keine Buchungen.</p>'}`;
+  },
+  sicherung() {
+    return `<h1>Sicherung</h1><p>Letzte Sicherung: <b>${daten.gesichert ? datum(daten.gesichert) : 'noch keine'}</b></p>
+    <p><button class="k gelb breit" data-a="sichern">Sicherung erstellen</button></p>
+    <p>Speichere die Datei am besten in iCloud Drive oder schick sie dir per E-Mail. Liegt sie nur auf dem iPhone, hilft sie bei Verlust nicht.</p>
+    <p style="margin-top:32px"><button class="k breit" data-a="laden">Sicherung laden</button></p>
+    <p>Ersetzt alles, was gerade in der App steht. Vorher fragt die App nach.</p>
+    <input type="file" id="datei" aria-label="Sicherungsdatei auswählen" hidden>`;
   }
 };
 function zeichne() {
@@ -223,7 +279,7 @@ function fehler(titel, zeilen = []) {
   $('fehler').scrollIntoView({block: 'center'});
 }
 let beiJa;
-function frage(text, fn) { $('fragetext').textContent = text; beiJa = fn; $('frage').showModal(); }
+function frage(text, fn, knopf = 'Löschen') { $('fragetext').textContent = text; $('jaknopf').textContent = knopf; beiJa = fn; $('frage').showModal(); }
 
 /* ---------- Zahlen ändern ---------- */
 function wert(id) {
@@ -301,15 +357,32 @@ const AKTION = {
     frage(`„${art(id).name}“ wirklich löschen?`, () => { if (aendern(() => daten.arten = daten.arten.filter(a => a.id !== id))) gehe({v: 'shortcuts'}); });
   },
 
+  haken(id) { if (!aendern(() => { const t = teil(id); if (t.geholt) delete t.geholt; else t.geholt = true; })) zeichne(); },
+
   rueck(id) {
     const b = daten.verlauf.find(x => x.id === id);
     if (b.zurueck) return;
     const fort = b.teile.filter(p => !teil(p.id)).map(p => p.name);
-    if (aendern(() => { b.zurueck = Date.now(); for (const p of b.teile) if (teil(p.id)) teil(p.id).anzahl += p.menge; })) {
+    if (aendern(() => { b.zurueck = Date.now(); for (const p of b.teile) if (teil(p.id)) teil(p.id).anzahl += p.menge; }, true)) {
       melde('Buchung rückgängig gemacht.' + (fort.length ? `\nNicht mehr vorhanden: ${fort.join(', ')}` : ''));
       zeichne();
     }
   },
+  async sichern() {
+    const datei = sicherungsDatei();
+    try {
+      if (navigator.canShare?.({files: [datei]})) await navigator.share({files: [datei]});
+      else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(datei); a.download = datei.name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      }
+    } catch (e) { return melde(e.name === 'AbortError' ? 'Sicherung abgebrochen.' : 'Die Sicherung konnte nicht erstellt werden.'); }
+    if (aendern(() => daten.gesichert = Date.now())) melde('Sicherung erstellt.');
+    if (ui.v === 'sicherung') zeichne();
+  },
+  laden: () => $('datei').click(),
+
   ja() { $('frage').close(); beiJa(); },
   nein() { $('frage').close(); }
 };
@@ -322,7 +395,11 @@ document.addEventListener('click', e => {
   const k = e.target.closest('[data-a]');
   if (k) AKTION[k.dataset.a](k.dataset.id);
 });
-document.addEventListener('change', e => uebernimm(e.target));
+document.addEventListener('change', e => {
+  if (e.target.id !== 'datei') return uebernimm(e.target);
+  const datei = e.target.files[0]; e.target.value = '';
+  if (datei) ladeSicherung(datei);
+});
 document.addEventListener('focusin', e => { if (e.target.dataset.z) e.target.select(); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); if (e.key === 'Escape') menue(false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) uebernimm(document.activeElement); });

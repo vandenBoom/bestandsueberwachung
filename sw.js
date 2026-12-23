@@ -1,6 +1,6 @@
 // Speichert die App auf dem iPhone, damit sie ohne Internet startet.
 // Bei jeder Änderung an der App die Versionsnummer erhöhen.
-const CACHE = 'bestandsueberwachung-v1';
+const CACHE = 'bestandsueberwachung-v2';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(
