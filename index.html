@@ -114,8 +114,8 @@ function aendern(fn, still = false) {
   const vorher = JSON.stringify(daten);
   const alt = new Map(daten.teile.map(t => [t.id, {anzahl: t.anzahl, knapp: knapp(t)}]));
   fn();
-  // Haken der Nachbestell-Liste entfernen, sobald aufgefüllt wurde
-  for (const t of daten.teile) if (t.geholt && (!knapp(t) || (!still && alt.has(t.id) && t.anzahl > alt.get(t.id).anzahl))) delete t.geholt;
+  // Wer nicht mehr unter der Grenze ist, braucht keinen Haken mehr
+  for (const t of daten.teile) if (t.geholt && !knapp(t)) delete t.geholt;
   try { localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }
   catch (e) {
     if (!VORSCHAU) { daten = JSON.parse(vorher); melde('Das konnte nicht gespeichert werden. Es wurde nichts geändert.'); return false; }
@@ -287,10 +287,12 @@ function wert(id) {
   if (ui.v === 'teil') return ui[id];
   return menge(id);
 }
+// Anzahl von Hand geändert: Der Haken in der Nachbestell-Liste gilt dann nicht mehr
+function passeAn(t, n) { if (t.anzahl !== n) delete t.geholt; t.anzahl = n; }
 function setze(id, n) {
   n = Math.min(MAX_ZAHL, Math.max(ui.v === 'art' ? 1 : 0, n));
   if (n !== wert(id)) {
-    if (ui.v === 'bestand') aendern(() => teil(id).anzahl = n);
+    if (ui.v === 'bestand') aendern(() => passeAn(teil(id), n));
     else if (ui.v === 'teil') ui[id] = n;
     else ui.teile.find(p => p.id === id).menge = n;
     if (ui.v === 'buchen') $('fehler').style.visibility = 'hidden';   // Platz bleibt, damit nichts verrutscht
@@ -334,7 +336,7 @@ const AKTION = {
   teilSpeichern() {
     const neu = {name: ui.name.trim(), anzahl: ui.anzahl, grenze: ui.grenze};
     if (!neu.name) return fehler('Bitte einen Namen eingeben.');
-    if (aendern(() => ui.id ? Object.assign(teil(ui.id), neu) : daten.teile.push({id: neueId(), ...neu}))) gehe({v: 'bestand'});
+    if (aendern(() => ui.id ? (passeAn(teil(ui.id), neu.anzahl), Object.assign(teil(ui.id), neu)) : daten.teile.push({id: neueId(), ...neu}))) gehe({v: 'bestand'});
   },
   teilLoeschen() {
     const id = ui.id, in_ = daten.arten.filter(a => a.teile.some(p => p.id === id));
