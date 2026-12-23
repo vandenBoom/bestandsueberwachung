@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bestandsüberwachung</title>
+<meta name="claude:search" content="Bestandsliste für Teile, die in einem Auto geladen sind. Aufträge werden über große gelbe Buttons gebucht und vom Bestand abgezogen; dazu Nachbestell-Liste, Warngrenzen und Verlauf mit Rückgängig. Schlichte weiße Seite mit gelben Buttons. Auch: Lagerverwaltung, Inventar, Fahrzeuglager.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bestand">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--dunkel:#1c1e21;--hell:#f2f3f4;--gelb:#FFD700;--text:#14181d;--grau:#59626c;--linie:#d5dadf;--rot:#b3121d;
+ --l:max(16px,env(safe-area-inset-left,0px));--r:max(16px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--text);font:17px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--linie);padding:env(safe-area-inset-top,0px) var(--r) 0 var(--l)}
+.kopf{display:flex;align-items:center;gap:12px;height:58px;max-width:760px;margin:auto}
+.kopf b{font-size:20px}
+#menue{width:48px;height:48px;margin-left:-10px;padding:13px 11px;border:0;background:none;display:grid;align-content:space-between}
+#menue i{display:block;height:3px;background:var(--text);border-radius:2px}
+#menue:focus-visible{outline-offset:-4px}
+nav{position:absolute;top:100%;left:0;width:min(320px,86vw);background:#fff;color:var(--text);border:1px solid var(--linie);border-top:0;box-shadow:0 10px 24px #0003}
+nav button{display:block;width:100%;min-height:54px;padding:12px 16px 12px var(--l);border:0;border-bottom:1px solid var(--linie);background:none;text-align:left}
+nav button:last-child{border:0}
+nav [aria-current]{background:var(--gelb);font-weight:600}
+main{max-width:760px;margin:auto;padding:22px var(--r) calc(110px + env(safe-area-inset-bottom,0px)) var(--l)}
+h1{font-size:30px;line-height:1.1;margin:0 0 18px;overflow-wrap:anywhere}
+h2{font-size:20px;margin:28px 0 6px}
+p{margin:0 0 16px}
+.kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.kacheln button{min-height:132px;padding:12px;border-radius:20px;border:0;background:var(--gelb);font-size:20px;font-weight:650;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}
+.kacheln .leer{background:var(--hell);color:var(--grau);font-size:34px;font-weight:400}
+.kacheln button:active,.k:active{filter:brightness(.92)}
+.k{min-height:50px;padding:10px 18px;border-radius:14px;border:0;background:var(--hell);font-weight:600}
+.k.voll{background:var(--dunkel);color:#fff}.k.gelb{background:var(--gelb)}.k.rot{color:var(--rot)}
+.k.klein{min-height:44px;padding:6px 12px;font-size:16px}
+.breit{width:100%}
+.knoepfe{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.knoepfe .k{flex:1 1 140px}
+ul{list-style:none;margin:0;padding:0}
+.liste{display:grid;gap:10px;margin-top:14px}
+.liste>li{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--linie);border-radius:18px}
+.liste .n{flex:1;overflow-wrap:anywhere}
+button.n{border:0;background:none;padding:6px 0;text-align:left;min-height:48px}
+.n b{display:block;font-weight:600}
+small{font-size:15px;color:var(--grau)}
+.warn,.warn small{color:var(--rot);font-weight:600}
+.st{display:flex;flex:none;border-radius:14px;overflow:hidden;background:var(--hell)}
+.st button{width:46px;height:46px;border:0;background:none;font-size:26px;line-height:1;padding:0}
+.st input{width:56px;border:0;border-radius:0;text-align:center;font-weight:650;background:none;padding:0}
+label{display:block;font-weight:600;margin:0 0 6px}
+.feld{margin-bottom:20px}
+.text{width:100%;height:50px;border:0;border-radius:14px;padding:0 14px;background:var(--hell);-webkit-appearance:none;appearance:none}
+.box{border:1px solid var(--rot);border-radius:14px;padding:12px 14px;margin-top:20px;overflow-wrap:anywhere}
+.box b{color:var(--rot)}.box li{margin-top:4px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:right;padding:12px 0 12px 12px;border-bottom:1px solid var(--linie);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}
+td:nth-child(2){font-weight:700;color:var(--rot)}
+.verlauf>li{padding:14px 0;border-bottom:1px solid var(--linie);overflow-wrap:anywhere}
+.verlauf ul{margin:4px 0 10px}
+.zurueck ul,.zurueck b{text-decoration:line-through;color:var(--grau)}
+dialog{border:0;border-radius:20px;padding:20px;width:min(360px,calc(100vw - 32px));color:var(--text);background:#fff;overflow-wrap:anywhere}
+dialog::backdrop{background:#0008}
+#meldung{position:fixed;z-index:9;left:var(--l);right:var(--r);bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:728px;margin:auto;background:var(--text);color:#fff;border-radius:14px;padding:14px 16px;white-space:pre-line;overflow-wrap:anywhere}
+.vorschau{background:var(--hell);padding:8px var(--r) 8px var(--l);font-size:15px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="kopf"><button id="menue" aria-label="Menü" aria-expanded="false" aria-controls="nav"><i></i><i></i><i></i></button><b>Bestandsüberwachung</b></div>
+  <nav id="nav" hidden></nav>
+</header>
+<div class="vorschau" id="vorschau" hidden>Vorschau: Offline-Betrieb und Mitteilungen gibt es erst in der echten App.</div>
+<main id="main"></main>
+<dialog id="frage"><p id="fragetext"></p><div class="knoepfe"><button class="k" data-a="nein">Abbrechen</button><button class="k rot" data-a="ja">Löschen</button></div></dialog>
+<div id="meldung" role="status" hidden></div>
+<script>
+{
+const VORSCHAU = false;
+const SCHLUESSEL = 'bestandsueberwachung';
+const MAX_ARTEN = 20, PLATZHALTER = 6, STANDARD_GRENZE = 5, MAX_ZAHL = 99999;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const nachName = (a, b) => a.name.localeCompare(b.name, 'de', {numeric: true, sensitivity: 'base'});
+
+/* ---------- Daten (nur auf diesem Gerät) ---------- */
+let daten = {teile: [], arten: [], verlauf: []};
+try { const s = localStorage.getItem(SCHLUESSEL); if (s) daten = JSON.parse(s); } catch (e) {}
+const teil = id => daten.teile.find(t => t.id === id);
+const art = id => daten.arten.find(a => a.id === id);
+const knapp = t => t.anzahl < t.grenze;
+
+// Führt eine Änderung aus und speichert sie. Klappt das Speichern nicht, bleibt alles beim Alten.
+function aendern(fn) {
+  const vorher = JSON.stringify(daten);
+  const alt = new Map(daten.teile.map(t => [t.id, {anzahl: t.anzahl, knapp: knapp(t)}]));
+  fn();
+  try { localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }
+  catch (e) {
+    if (!VORSCHAU) { daten = JSON.parse(vorher); melde('Das konnte nicht gespeichert werden. Es wurde nichts geändert.'); return false; }
+  }
+  const neuKnapp = daten.teile.filter(t => { const a = alt.get(t.id); return a && !a.knapp && t.anzahl < a.anzahl && knapp(t); });
+  if (neuKnapp.length) warne(neuKnapp);
+  return true;
+}
+
+/* ---------- Meldungen und Mitteilungen ---------- */
+let uhr;
+function melde(text) {
+  const m = $('meldung');
+  m.textContent = m.hidden ? text : m.textContent + '\n' + text;
+  m.hidden = false; clearTimeout(uhr); uhr = setTimeout(() => m.hidden = true, 5000);
+}
+const kannMitteilen = 'Notification' in self && 'serviceWorker' in navigator;
+async function warne(teile) {
+  const text = teile.map(t => `${t.name}: noch ${t.anzahl} (Grenze ${t.grenze})`).join('\n');
+  try {
+    if (VORSCHAU || !kannMitteilen || Notification.permission !== 'granted') throw 0;
+    const sw = await navigator.serviceWorker.ready;
+    await sw.showNotification('Bestand niedrig', {body: text, icon: 'icon-192.png'});
+  } catch (e) { melde('Bestand niedrig\n' + text); }
+}
+
+/* ---------- Ansichten ---------- */
+const MENUE = [['start', 'Startseite'], ['bestand', 'Bestand'], ['shortcuts', 'Shortcuts anlegen'], ['nachbestellen', 'Nachbestell-Liste'], ['verlauf', 'Verlauf']];
+const OBER = {buchen: 'start', teil: 'bestand', art: 'shortcuts'};
+let ui = {v: 'start'};   // v = Ansicht, dazu der Entwurf des offenen Formulars
+
+const zaehler = (id, wert, name) => `<div class="st"><button data-a="minus" data-id="${id}" aria-label="${esc(name)}: weniger">−</button><input data-z="${id}" data-v="${ui.v}" value="${wert}" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" aria-label="${esc(name)}: Anzahl"><button data-a="plus" data-id="${id}" aria-label="${esc(name)}: mehr">+</button></div>`;
+const info = (id, html, warn) => `<small data-info="${id}"${warn ? ' class="warn"' : ''}>${html}</small>`;
+const suche = `<input class="text" type="search" id="suche" placeholder="Teil suchen" aria-label="Teil suchen" autocomplete="off">`;
+const nichts = `<p id="nichts" hidden style="margin-top:16px">Kein Teil gefunden.</p>`;
+
+function infoText(id) {
+  const t = teil(id);
+  if (!t) return ['', false];
+  if (ui.v === 'bestand') return knapp(t) ? [`Unter der Grenze (${t.grenze})`, true] : [`Grenze ${t.grenze}`, false];
+  const fehlt = ui.v === 'buchen' && menge(id) > t.anzahl;
+  return [`Im Bestand: ${t.anzahl}`, fehlt];
+}
+const menge = id => ui.teile.find(p => p.id === id)?.menge ?? 0;
+
+function auswahl() {   // Teile, die noch nicht im Entwurf stehen
+  const rest = daten.teile.filter(t => !ui.teile.some(p => p.id === t.id)).sort(nachName);
+  if (!rest.length) return `<p>${daten.teile.length ? 'Alle Teile sind schon in der Auswahl.' : 'Es gibt noch keine Teile. Lege sie zuerst unter „Bestand“ an.'}</p>`;
+  return suche + `<ul class="liste">${rest.map(t => `<li data-n="${esc(t.name.toLowerCase())}"><div class="n"><b>${esc(t.name)}</b><small>Im Bestand: ${t.anzahl}</small></div><button class="k klein" data-a="dazu" data-id="${t.id}">Hinzufügen</button></li>`).join('')}</ul>` + nichts;
+}
+function entwurfsListe(entfernen) {
+  return `<ul class="liste">${ui.teile.map(p => { const t = teil(p.id), [i, w] = infoText(p.id);
+    return `<li><div class="n"><b>${esc(t.name)}</b>${info(p.id, i, w)}${entfernen ? `<br><button class="k klein rot" style="margin-top:6px" data-a="weg" data-id="${p.id}">Entfernen</button>` : ''}</div>${zaehler(p.id, p.menge, t.name)}</li>`; }).join('')}</ul>`;
+}
+
+const ANSICHT = {
+  start() {
+    const frei = Math.max(0, PLATZHALTER - daten.arten.length);
+    const fragen = !VORSCHAU && kannMitteilen && Notification.permission === 'default';
+    return `<h1>Startseite</h1>${fragen ? '<p><button class="k breit" data-a="erlauben">Mitteilungen erlauben</button></p>' : ''}
+    <div class="kacheln">${daten.arten.map(a => `<button data-a="buchen" data-id="${a.id}">${esc(a.name)}</button>`).join('')}${'<button class="leer" data-a="artneu" aria-label="Leer, Auftragsart anlegen">+</button>'.repeat(frei)}</div>`;
+  },
+  buchen() {
+    return `<h1>${esc(art(ui.id).name)}</h1>${ui.teile.length ? entwurfsListe(false) : '<p>Dieser Auftragsart sind keine Teile zugeordnet.</p>'}
+    <button class="k breit" style="margin-top:18px" data-a="mehr" aria-expanded="${!!ui.mehr}">${ui.mehr ? 'Weniger anzeigen' : 'Mehr anzeigen'}</button>
+    ${ui.mehr ? `<div style="margin-top:14px">${auswahl()}</div>` : ''}
+    <div id="fehler"></div>
+    <div class="knoepfe"><button class="k" data-a="zurueck">Abbrechen</button><button class="k gelb" data-a="bucheJetzt">Buchen</button></div>`;
+  },
+  bestand() {
+    return `<h1>Bestand</h1><p><button class="k voll breit" data-a="teilneu">Neues Teil</button></p>${daten.teile.length ? suche + `<ul class="liste">${[...daten.teile].sort(nachName).map(t => { const [i, w] = infoText(t.id);
+      return `<li data-n="${esc(t.name.toLowerCase())}"><button class="n" data-a="teil" data-id="${t.id}"><b>${esc(t.name)}</b>${info(t.id, i, w)}</button>${zaehler(t.id, t.anzahl, t.name)}</li>`; }).join('')}</ul>` + nichts : '<p>Noch keine Teile angelegt.</p>'}`;
+  },
+  teil() {
+    return `<h1>${ui.id ? 'Teil ändern' : 'Neues Teil'}</h1>
+    <div class="feld"><label for="name">Name</label><input class="text" id="name" maxlength="80" autocomplete="off" value="${esc(ui.name)}"></div>
+    <div class="feld"><label>Anzahl</label><div style="display:flex">${zaehler('anzahl', ui.anzahl, 'Anzahl')}</div></div>
+    <div class="feld"><label>Warnen, wenn weniger als</label><div style="display:flex">${zaehler('grenze', ui.grenze, 'Warngrenze')}</div></div>
+    <div id="fehler"></div>
+    <div class="knoepfe"><button class="k" data-a="zurueck">Abbrechen</button><button class="k voll" data-a="teilSpeichern">Speichern</button></div>
+    ${ui.id ? '<div class="knoepfe"><button class="k rot" data-a="teilLoeschen">Teil löschen</button></div>' : ''}`;
+  },
+  shortcuts() {
+    return `<h1>Shortcuts anlegen</h1><p><button class="k voll breit" data-a="artneu">Neue Auftragsart</button></p>
+    ${daten.arten.length ? `<ul class="liste">${daten.arten.map(a => `<li><button class="n" data-a="art" data-id="${a.id}"><b>${esc(a.name)}</b><small>${a.teile.map(p => `${p.menge} × ${esc(teil(p.id).name)}`).join(', ') || 'Keine Teile zugeordnet'}</small></button></li>`).join('')}</ul>` : '<p>Noch keine Auftragsarten angelegt.</p>'}`;
+  },
+  art() {
+    return `<h1>${ui.id ? 'Auftragsart ändern' : 'Neue Auftragsart'}</h1>
+    <div class="feld"><label for="name">Name</label><input class="text" id="name" maxlength="60" autocomplete="off" value="${esc(ui.name)}"></div>
+    <h2>Zugeordnete Teile</h2>${ui.teile.length ? entwurfsListe(true) : '<p>Noch keine Teile zugeordnet.</p>'}
+    <h2 style="margin-bottom:12px">Teile hinzufügen</h2>${auswahl()}
+    <div id="fehler"></div>
+    <div class="knoepfe"><button class="k" data-a="zurueck">Abbrechen</button><button class="k voll" data-a="artSpeichern">Speichern</button></div>
+    ${ui.id ? '<div class="knoepfe"><button class="k rot" data-a="artLoeschen">Auftragsart löschen</button></div>' : ''}`;
+  },
+  nachbestellen() {
+    const l = daten.teile.filter(knapp).sort(nachName);
+    return `<h1>Nachbestell-Liste</h1>${l.length ? `<table><thead><tr><th>Teil</th><th>Anzahl</th><th>Grenze</th></tr></thead><tbody>${l.map(t => `<tr><td>${esc(t.name)}</td><td>${t.anzahl}</td><td>${t.grenze}</td></tr>`).join('')}</tbody></table>` : '<p>Kein Teil ist unter seiner Grenze.</p>'}`;
+  },
+  verlauf() {
+    const f = new Intl.DateTimeFormat('de-DE', {dateStyle: 'medium', timeStyle: 'short'});
+    return `<h1>Verlauf</h1>${daten.verlauf.length ? `<ul class="verlauf">${[...daten.verlauf].reverse().map(b => `<li${b.zurueck ? ' class="zurueck"' : ''}><b>${esc(b.art)}</b><br><small>${f.format(b.zeit)}</small><ul>${b.teile.map(p => `<li>${p.menge} × ${esc(p.name)}</li>`).join('')}</ul>${b.zurueck ? '<small>Rückgängig gemacht</small>' : `<button class="k klein" data-a="rueck" data-id="${b.id}">Rückgängig</button>`}</li>`).join('')}</ul>` : '<p>Noch keine Buchungen.</p>'}`;
+  }
+};
+function zeichne() {
+  $('main').innerHTML = ANSICHT[ui.v]();
+  const aktiv = OBER[ui.v] || ui.v;
+  $('nav').innerHTML = MENUE.map(([v, n]) => `<button data-a="gehe" data-id="${v}"${v === aktiv ? ' aria-current="page"' : ''}>${n}</button>`).join('');
+}
+function gehe(neu) { ui = neu; zeichne(); scrollTo(0, 0); }
+function menue(auf) { $('nav').hidden = !auf; $('menue').setAttribute('aria-expanded', auf); }
+function fehler(titel, zeilen = []) {
+  $('fehler').innerHTML = `<div class="box" role="alert"><b>${esc(titel)}</b>${zeilen.length ? `<ul>${zeilen.map(z => `<li>${esc(z)}</li>`).join('')}</ul>` : ''}</div>`;
+  $('fehler').style.visibility = '';
+  $('fehler').scrollIntoView({block: 'center'});
+}
+let beiJa;
+function frage(text, fn) { $('fragetext').textContent = text; beiJa = fn; $('frage').showModal(); }
+
+/* ---------- Zahlen ändern ---------- */
+function wert(id) {
+  if (ui.v === 'bestand') return teil(id).anzahl;
+  if (ui.v === 'teil') return ui[id];
+  return menge(id);
+}
+function setze(id, n) {
+  n = Math.min(MAX_ZAHL, Math.max(ui.v === 'art' ? 1 : 0, n));
+  if (n !== wert(id)) {
+    if (ui.v === 'bestand') aendern(() => teil(id).anzahl = n);
+    else if (ui.v === 'teil') ui[id] = n;
+    else ui.teile.find(p => p.id === id).menge = n;
+    if (ui.v === 'buchen') $('fehler').style.visibility = 'hidden';   // Platz bleibt, damit nichts verrutscht
+  }
+  document.querySelector(`[data-z="${id}"]`).value = wert(id);
+  const i = document.querySelector(`[data-info="${id}"]`);
+  if (i) { const [t, w] = infoText(id); i.textContent = t; i.classList.toggle('warn', w); }
+}
+function uebernimm(el) {   // eingetippte Zahl übernehmen; Ungültiges wird verworfen
+  if (!el?.dataset?.z || !el.isConnected || el.dataset.v !== ui.v) return;   // nur Felder der offenen Ansicht
+  const s = el.value.trim();
+  setze(el.dataset.z, /^\d+$/.test(s) ? Number(s) : wert(el.dataset.z));
+}
+
+/* ---------- Aktionen ---------- */
+const AKTION = {
+  gehe: id => { menue(false); gehe({v: id}); },
+  zurueck: () => gehe({v: ui.von || OBER[ui.v]}),
+  plus: id => setze(id, wert(id) + 1),
+  minus: id => setze(id, wert(id) - 1),
+  async erlauben() { try { await Notification.requestPermission(); } catch (e) {} if (ui.v === 'start') zeichne(); },
+
+  buchen: id => gehe({v: 'buchen', id, teile: art(id).teile.map(p => ({...p}))}),
+  mehr() { ui.mehr = !ui.mehr; zeichne(); },
+  dazu(id) { ui.teile.push({id, menge: 1}); zeichne(); },
+  weg(id) { ui.teile = ui.teile.filter(p => p.id !== id); zeichne(); },
+  bucheJetzt() {
+    const pos = ui.teile.filter(p => p.menge > 0);
+    if (!pos.length) return fehler('Es ist keine Menge eingetragen.');
+    const zuWenig = pos.filter(p => p.menge > teil(p.id).anzahl);
+    if (zuWenig.length) return fehler('Nicht genug Bestand. Es wurde nichts gebucht.', zuWenig.map(p => { const t = teil(p.id); return `${t.name}: ${p.menge} gebraucht, ${t.anzahl} da, ${p.menge - t.anzahl} fehlen`; }));
+    const name = art(ui.id).name;
+    if (aendern(() => {
+      daten.verlauf.push({id: neueId(), zeit: Date.now(), art: name, teile: pos.map(p => ({id: p.id, name: teil(p.id).name, menge: p.menge}))});
+      for (const p of pos) teil(p.id).anzahl -= p.menge;
+    })) { melde(`${name} gebucht.`); gehe({v: 'start'}); }
+  },
+
+  teilneu: () => gehe({v: 'teil', name: '', anzahl: 0, grenze: STANDARD_GRENZE}),
+  teil: id => { const t = teil(id); gehe({v: 'teil', id, name: t.name, anzahl: t.anzahl, grenze: t.grenze}); },
+  teilSpeichern() {
+    const neu = {name: ui.name.trim(), anzahl: ui.anzahl, grenze: ui.grenze};
+    if (!neu.name) return fehler('Bitte einen Namen eingeben.');
+    if (aendern(() => ui.id ? Object.assign(teil(ui.id), neu) : daten.teile.push({id: neueId(), ...neu}))) gehe({v: 'bestand'});
+  },
+  teilLoeschen() {
+    const id = ui.id, in_ = daten.arten.filter(a => a.teile.some(p => p.id === id));
+    if (in_.length) return fehler('Löschen geht noch nicht. Entferne das Teil zuerst aus:', in_.map(a => a.name));
+    frage(`„${teil(id).name}“ wirklich löschen?`, () => { if (aendern(() => daten.teile = daten.teile.filter(t => t.id !== id))) gehe({v: 'bestand'}); });
+  },
+
+  artneu() {
+    if (daten.arten.length >= MAX_ARTEN) return melde('Es kann keine weitere Auftragsart angelegt werden.');
+    gehe({v: 'art', name: '', teile: [], von: ui.v});
+  },
+  art: id => gehe({v: 'art', id, name: art(id).name, teile: art(id).teile.map(p => ({...p}))}),
+  artSpeichern() {
+    const neu = {name: ui.name.trim(), teile: ui.teile};
+    if (!neu.name) return fehler('Bitte einen Namen eingeben.');
+    if (aendern(() => ui.id ? Object.assign(art(ui.id), neu) : daten.arten.push({id: neueId(), ...neu}))) gehe({v: ui.von || 'shortcuts'});
+  },
+  artLoeschen() {
+    const id = ui.id;
+    frage(`„${art(id).name}“ wirklich löschen?`, () => { if (aendern(() => daten.arten = daten.arten.filter(a => a.id !== id))) gehe({v: 'shortcuts'}); });
+  },
+
+  rueck(id) {
+    const b = daten.verlauf.find(x => x.id === id);
+    if (b.zurueck) return;
+    const fort = b.teile.filter(p => !teil(p.id)).map(p => p.name);
+    if (aendern(() => { b.zurueck = Date.now(); for (const p of b.teile) if (teil(p.id)) teil(p.id).anzahl += p.menge; })) {
+      melde('Buchung rückgängig gemacht.' + (fort.length ? `\nNicht mehr vorhanden: ${fort.join(', ')}` : ''));
+      zeichne();
+    }
+  },
+  ja() { $('frage').close(); beiJa(); },
+  nein() { $('frage').close(); }
+};
+
+document.addEventListener('click', e => {
+  const feld = document.activeElement;
+  if (feld !== e.target) uebernimm(feld);   // auf dem iPhone verliert das Feld beim Tippen auf Knöpfe nicht immer den Fokus
+  if (e.target.closest('#menue')) return menue($('nav').hidden);
+  if (!e.target.closest('nav')) menue(false);
+  const k = e.target.closest('[data-a]');
+  if (k) AKTION[k.dataset.a](k.dataset.id);
+});
+document.addEventListener('change', e => uebernimm(e.target));
+document.addEventListener('focusin', e => { if (e.target.dataset.z) e.target.select(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); if (e.key === 'Escape') menue(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) uebernimm(document.activeElement); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'name') ui.name = e.target.value;
+  if (e.target.id === 'suche') {
+    const q = e.target.value.trim().toLowerCase(); let n = 0;
+    for (const li of document.querySelectorAll('[data-n]')) if (!(li.hidden = !li.dataset.n.includes(q))) n++;
+    $('nichts').hidden = n > 0;
+  }
+});
+
+if (VORSCHAU) {
+  $('vorschau').hidden = false;
+  const hot = window.claude?.hot;
+  hot?.snapshot?.(() => ({ui}));
+  const los = d => { if (d?.ui && ANSICHT[d.ui.v]) ui = d.ui; try { zeichne(); } catch (e) { gehe({v: 'start'}); } };
+  hot?.ready ? hot.ready(los) : los(hot?.data);
+} else {
+  zeichne();
+  navigator.serviceWorker?.register('sw.js').catch(() => {});
+  navigator.storage?.persist?.().catch(() => {});
+}
+}
+</script>
+</body>
+</html>
